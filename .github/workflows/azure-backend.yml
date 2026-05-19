@@ -1,0 +1,73 @@
+name: Build and Deploy Backend to Azure Web App
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'backend/**'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: 'backend/package-lock.json'
+
+      - name: Install dependencies & generate Prisma client
+        run: |
+          npm ci
+          npx prisma generate
+        working-directory: ./backend
+
+      - name: Build TypeScript application
+        run: npm run build
+        working-directory: ./backend
+
+      - name: Remove development dependencies
+        run: npm prune --production
+        working-directory: ./backend
+
+      - name: Prepare deployment package
+        run: |
+          mkdir staging
+          cp -r dist staging/
+          cp package.json staging/
+          cp package-lock.json staging/
+          cp -r prisma staging/
+          cp -r node_modules staging/
+        working-directory: ./backend
+
+      - name: Upload artifact for deployment job
+        uses: actions/upload-artifact@v4
+        with:
+          name: node-app
+          path: backend/staging
+
+  deploy:
+    runs-on: ubuntu-latest
+    needs: build
+    environment:
+      name: 'Production'
+
+    steps:
+      - name: Download artifact from build job
+        uses: actions/download-artifact@v4
+        with:
+          name: node-app
+          path: ./deploy
+
+      - name: 'Deploy to Azure Web App'
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: 'topsus-krs-ivan-api'
+          publish-profile: ${{ secrets.AZUREAPPSERVICE_PUBLISHPROFILE }}
+          package: ./deploy
