@@ -20,7 +20,10 @@ const schema = z.object({
     .transform((v) => (typeof v === "string" && v.trim() !== "" ? v.trim() : undefined)),
   JWT_SECRET: z.string().min(16),
   JWT_EXPIRES_IN: z.string().default("7d"),
-  CORS_ORIGIN: z.string().default("http://localhost:5173"),
+  CORS_ORIGIN: z
+    .string()
+    .default("http://localhost:5173")
+    .transform((val) => val.replace(/\/$/, "")),
 });
 
 export const env = schema.parse(process.env);
